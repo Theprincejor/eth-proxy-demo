@@ -1,115 +1,74 @@
-import Image from "next/image";
-import { Geist, Geist_Mono } from "next/font/google";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+import { useState } from "react";
+import { ethers } from "ethers";
+import DigitalNotaryProxyABI from "../../artifacts/contracts/DigitalNotaryProxy.sol/DigitalNotaryProxy.json";
 
 export default function Home() {
+  const [txHash, setTxHash] = useState("");
+  const [nonce, setNonce] = useState(0);
+  const [lastTime, setLastTime] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  // Replace this with your deployed proxy address
+  const proxyAddress = "0x07C0721c59C009e631c59B0E138B4Df6C7698575";
+
+  async function notarizeLastTransaction() {
+    if (!window.ethereum) return alert("Please install MetaMask!");
+    setLoading(true);
+
+    try {
+      // Request account access
+      await window.ethereum.request({ method: "eth_requestAccounts" });
+
+      // Ethers v6: connect to MetaMask
+      const provider = new ethers.BrowserProvider(window.ethereum);
+      const signer = await provider.getSigner();
+
+      // Connect to proxy contract
+      const proxyContract = new ethers.Contract(proxyAddress, DigitalNotaryProxyABI.abi, signer);
+
+      // Call autoNotarize()
+      const tx = await proxyContract.autoNotarize();
+      const receipt = await tx.wait();
+      setTxHash(receipt.transactionHash);
+
+      // Get updated nonce and last transaction timestamp
+      const userAddress = await signer.getAddress();
+      const currentNonce = await proxyContract.nonces(userAddress);
+      const lastTxTime = await proxyContract.lastTransaction(userAddress);
+
+      setNonce(currentNonce);
+      setLastTime(new Date(Number(lastTxTime) * 1000).toLocaleString());
+    } catch (err) {
+      console.error(err);
+      alert("Transaction failed!");
+    }
+
+    setLoading(false);
+  }
+
   return (
-    <div
-      className={`${geistSans.className} ${geistMono.className} font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20`}
-    >
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/pages/index.js
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=default-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=default-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+    <div style={{ padding: "2rem", fontFamily: "Arial, sans-serif" }}>
+      <h1>Digital Notary Proxy</h1>
+      <p>Click the button below to notarize your last transaction automatically.</p>
+      <button
+        onClick={notarizeLastTransaction}
+        disabled={loading}
+        style={{
+          padding: "0.5rem 1rem",
+          fontSize: "16px",
+          cursor: loading ? "not-allowed" : "pointer",
+        }}
+      >
+        {loading ? "Processing..." : "Notarize Last Transaction"}
+      </button>
+
+      {txHash && (
+        <div style={{ marginTop: "1rem" }}>
+          <p><strong>Transaction Hash:</strong> {txHash}</p>
+          <p><strong>Nonce:</strong> {nonce}</p>
+          <p><strong>Last Transaction Timestamp:</strong> {lastTime}</p>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=default-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=default-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=default-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+      )}
     </div>
   );
 }
